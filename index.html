@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Smart Energy Prediction System - AC/DC Power & XGBoost AI</title>
+  <meta name="description" content="AI-based Smart Energy Prediction System monitoring AC appliances and DC USB-C power meters with real-time analytics, anomaly alerts, and client-side XGBoost forecasting. Ready for Netlify deployment.">
+  <meta name="theme-color" content="#0b1329">
+  
+  <link rel="manifest" href="manifest.json">
+
+  <!-- Google Fonts & FontAwesome -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- Application Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/xgboost.css">
+  <link rel="stylesheet" href="css/mobile.css">
+</head>
+<body>
+  <div class="app-container" id="appRoot">
+    
+    <!-- Top Header Navbar -->
+    <header class="navbar" id="topNavbar">
+      <div class="logo-group">
+        <div class="logo-icon" id="appLogoIcon">
+          <i class="fa-solid fa-bolt"></i>
+        </div>
+        <div class="logo-title">
+          <h1>Smart Energy Prediction System</h1>
+          <span>AC/DC Power & XGBoost AI Monitor</span>
+        </div>
+      </div>
+
+      <div class="header-status">
+        <div class="status-badge" id="meterConnectionStatus">
+          <span class="status-dot"></span> AC/DC Meter Online
+        </div>
+        <div class="netlify-tag" id="netlifyTag">
+          <i class="fa-solid fa-cloud"></i> Netlify Host Ready
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="btn-icon" id="themeToggleBtn" title="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+        <button class="btn-icon" id="anomalyInjectorBtn" title="Inject Telemetry Anomaly (Test Alert)" style="color: var(--color-amber);">
+          <i class="fa-solid fa-flask"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="main-tabs" id="desktopNavTabs" aria-label="Main Navigation">
+      <button class="tab-btn active" data-tab="dashboardTab" id="navDashboard">
+        <i class="fa-solid fa-gauge-high"></i> Live Telemetry
+      </button>
+      <button class="tab-btn" data-tab="devicesTab" id="navDevices">
+        <i class="fa-solid fa-plug"></i> AC/DC Appliances
+      </button>
+      <button class="tab-btn" data-tab="xgboostTab" id="navXgboost">
+        <i class="fa-solid fa-brain"></i> XGBoost AI Studio
+      </button>
+      <button class="tab-btn" data-tab="analyticsTab" id="navAnalytics">
+        <i class="fa-solid fa-chart-line"></i> Analytics & Forecast
+      </button>
+      <button class="tab-btn" data-tab="alertsTab" id="navAlerts">
+        <i class="fa-solid fa-bell"></i> Anomaly Alerts <span class="badge-count" id="alertsBadgeCount" style="display:none;">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="main-content" id="mainContentArea">
+      
+      <!-- ===================================================================
+           TAB 1: LIVE TELEMETRY DASHBOARD
+           =================================================================== -->
+      <section class="tab-pane active" id="dashboardTab" aria-label="Live Telemetry Dashboard">
+        
+        <!-- Banner Control Bar -->
+        <div class="dashboard-header-banner">
+          <div class="banner-info">
+            <h2><i class="fa-solid fa-microchip" style="color: var(--color-cyan);"></i> AC & DC Dual Meter Measurement</h2>
+            <p>Real-time voltage, current, active power, and energy consumption monitoring.</p>
+          </div>
+          <div class="simulation-controls">
+            <div class="simulation-speed">
+              <span>Sim Speed:</span>
+              <button class="btn btn-sm btn-secondary" id="simSpeed1x">1x</button>
+              <button class="btn btn-sm btn-secondary" id="simSpeed5x">5x</button>
+            </div>
+            <button class="btn btn-sm btn-primary" id="quickTrainBtn">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Train AI Predictor
+            </button>
+          </div>
+        </div>
+
+        <!-- Stat Summary Cards Row -->
+        <div class="stats-summary-row">
+          <div class="glass-card stat-card">
+            <div class="stat-icon ac"><i class="fa-solid fa-bolt-lightning"></i></div>
+            <div class="stat-details">
+              <div class="stat-title">AC Appliances</div>
+              <div class="stat-value" id="statAcPower">0 W</div>
+              <div class="stat-subtext" id="statAcKwh">0.000 kWh</div>
+            </div>
+          </div>
+
+          <div class="glass-card stat-card">
+            <div class="stat-icon dc"><i class="fa-solid fa-usb"></i></div>
+            <div class="stat-details">
+              <div class="stat-title">DC USB-C Devices</div>
+              <div class="stat-value" id="statDcPower">0 W</div>
+              <div class="stat-subtext" id="statDcWh">0.0 Wh</div>
+            </div>
+          </div>
+
+          <div class="glass-card stat-card">
+            <div class="stat-icon ai"><i class="fa-solid fa-robot"></i></div>
+            <div class="stat-details">
+              <div class="stat-title">XGBoost Forecast</div>
+              <div class="stat-value" id="statAiPrediction">0 W</div>
+              <div class="stat-subtext" id="statAiAccuracy">R² Score: 0.96</div>
+            </div>
+          </div>
+
+          <div class="glass-card stat-card">
+            <div class="stat-icon cost"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+            <div class="stat-details">
+              <div class="stat-title">Est. Monthly Bill</div>
+              <div class="stat-value" id="statMonthlyBill">$0.00</div>
+              <div class="stat-subtext">@$0.15/kWh Tariff</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Telemetry Main Dual Grid (AC Meter Left, DC Meter Right) -->
+        <div class="telemetry-main-grid">
+          
+          <!-- AC Power Meter Card -->
+          <article class="glass-card meter-card" id="acMeterCard">
+            <div class="meter-card-header">
+              <h3><i class="fa-solid fa-plug-circle-bolt" style="color: var(--color-ac);"></i> AC Appliance Energy Meter</h3>
+              <span class="meter-badge ac-badge">230V AC Mains</span>
+            </div>
+
+            <div class="gauge-visual-box">
+              <canvas id="acGaugeCanvas" class="canvas-gauge"></canvas>
+              <div class="gauge-center-reading">
+                <div class="power-val" id="acGaugePowerVal" style="color: var(--color-ac);">0</div>
+                <div class="power-unit">WATTS (W)</div>
+              </div>
+            </div>
+
+            <div class="meter-metrics-grid">
+              <div class="metric-cell">
+                <div class="metric-label">Voltage</div>
+                <div class="metric-val" id="acVoltageVal">230.0 V</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Current</div>
+                <div class="metric-val" id="acCurrentVal">0.00 A</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Power Factor</div>
+                <div class="metric-val" id="acPfVal">0.94</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Frequency</div>
+                <div class="metric-val">50.0 Hz</div>
+              </div>
+            </div>
+
+            <div class="waveform-box">
+              <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Live AC Sine Waveform</div>
+              <canvas id="acWaveformCanvas" class="waveform-canvas"></canvas>
+            </div>
+          </article>
+
+          <!-- DC Power Meter Card -->
+          <article class="glass-card meter-card" id="dcMeterCard">
+            <div class="meter-card-header">
+              <h3><i class="fa-solid fa-mobile-retro" style="color: var(--color-dc);"></i> DC USB-C Power Meter</h3>
+              <span class="meter-badge dc-badge">USB PD 3.1</span>
+            </div>
+
+            <div class="gauge-visual-box">
+              <canvas id="dcGaugeCanvas" class="canvas-gauge"></canvas>
+              <div class="gauge-center-reading">
+                <div class="power-val" id="dcGaugePowerVal" style="color: var(--color-dc);">0</div>
+                <div class="power-unit">WATTS (W)</div>
+              </div>
+            </div>
+
+            <div class="meter-metrics-grid">
+              <div class="metric-cell">
+                <div class="metric-label">Voltage</div>
+                <div class="metric-val" id="dcVoltageVal">20.0 V</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Current</div>
+                <div class="metric-val" id="dcCurrentVal">0.00 A</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Cumulative</div>
+                <div class="metric-val" id="dcEnergyVal">0.0 Wh</div>
+              </div>
+              <div class="metric-cell">
+                <div class="metric-label">Protocol</div>
+                <div class="metric-val" style="color: var(--color-dc);">PD 65W</div>
+              </div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: var(--radius-sm); margin-top: auto;">
+              <div style="font-size: 0.8rem; font-weight: 600; margin-bottom: 0.4rem;">Real-time Telemetry Graph (Actual vs AI)</div>
+              <canvas id="liveGraphCanvas" style="width: 100%; height: 110px;"></canvas>
+            </div>
+          </article>
+
+        </div>
+
+        <!-- Appliance Quick Controls Switch Deck -->
+        <section class="appliances-control-section">
+          <div class="section-title-row">
+            <h3><i class="fa-solid fa-toggle-on" style="color: var(--color-cyan);"></i> Live Hardware Load Simulation Deck</h3>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Toggle appliances to simulate real-time electrical load changes</span>
+          </div>
+
+          <div class="appliance-grid" id="applianceDeckGrid">
+            <!-- Dynamic JS injected appliance cards -->
+          </div>
+        </section>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 2: DEVICE MANAGER
+           =================================================================== -->
+      <section class="tab-pane" id="devicesTab" aria-label="Appliance Device Manager">
+        <div class="glass-card" style="margin-bottom: 1.5rem;">
+          <h2><i class="fa-solid fa-sliders" style="color: var(--color-cyan);"></i> Connected Appliance Configuration</h2>
+          <p>Configure power specifications, meter calibration factors, and hardware channels.</p>
+        </div>
+
+        <div class="grid-2">
+          <!-- AC Configuration -->
+          <div class="glass-card">
+            <h3>AC Appliance Registry</h3>
+            <div id="acDeviceListContainer" style="margin-top: 1rem;">
+              <!-- JS rendered AC appliances list -->
+            </div>
+          </div>
+
+          <!-- DC Configuration -->
+          <div class="glass-card">
+            <h3>DC USB-C Device Registry</h3>
+            <div id="dcDeviceListContainer" style="margin-top: 1rem;">
+              <!-- JS rendered DC devices list -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           TAB 3: XGBOOST AI STUDIO
+           =================================================================== -->
+      <section class="tab-pane" id="xgboostTab" aria-label="XGBoost AI Model Studio">
+        
+        <div class="xgboost-studio-grid">
+          
+          <!-- Hyperparameter Panel -->
+          <aside class="glass-card hyperparams-card">
+            <div class="hyperparams-header">
+              <i class="fa-solid fa-gears" style="font-size: 1.2rem; color: var(--color-ai);"></i>
+              <h3>XGBoost Model Tuning</h3>
+            </div>
+
+            <div class="form-group">
+              <label for="paramEstimators">Estimators (Trees): <span class="val" id="valEstimators">35</span></label>
+              <input type="range" id="paramEstimators" min="10" max="100" value="35">
+            </div>
+
+            <div class="form-group">
+              <label for="paramMaxDepth">Max Tree Depth: <span class="val" id="valMaxDepth">4</span></label>
+              <input type="range" id="paramMaxDepth" min="2" max="8" value="4">
+            </div>
+
+            <div class="form-group">
+              <label for="paramLearningRate">Learning Rate (&eta;): <span class="val" id="valLearningRate">0.10</span></label>
+              <input type="range" id="paramLearningRate" min="0.01" max="0.30" step="0.01" value="0.10">
+            </div>
+
+            <div class="form-group">
+              <label for="paramTariff">Tariff Rate ($/kWh): <span class="val" id="valTariff">0.15</span></label>
+              <input type="range" id="paramTariff" min="0.05" max="0.50" step="0.01" value="0.15">
+            </div>
+
+            <button class="btn btn-ai" id="trainModelBtn" style="width: 100%; margin-top: 0.5rem;">
+              <i class="fa-solid fa-play"></i> Train XGBoost Regressor
+            </button>
+
+            <!-- Training Progress Box -->
+            <div class="training-progress-box" id="trainProgressBox">
+              <div style="font-size: 0.8rem; font-weight: 600; color: var(--color-ai);">Training Boosting Trees...</div>
+              <div class="progress-bar-track">
+                <div class="progress-bar-fill" id="progressBarFill"></div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- AI Model Tree Visualizer & Diagnostics -->
+          <div class="glass-card tree-visualizer-card">
+            
+            <div class="tree-card-header">
+              <h3><i class="fa-solid fa-diagram-project" style="color: var(--color-ai);"></i> Interactive Decision Tree Structure Visualizer</h3>
+              <div class="tree-selector">
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Inspect Tree:</span>
+                <select class="input-control" id="treeSelectDropdown" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;">
+                  <option value="0">Tree #1 (Root Estimator)</option>
+                  <option value="1">Tree #2</option>
+                  <option value="2">Tree #3</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Diagnostics Metrics Row -->
+            <div class="ai-metrics-row">
+              <div class="metric-badge-box">
+                <div class="lbl">Root Mean Sq. Error (RMSE)</div>
+                <div class="val" id="metricRmse">14.2 W</div>
+              </div>
+              <div class="metric-badge-box">
+                <div class="lbl">Mean Abs Error (MAE)</div>
+                <div class="val" id="metricMae">9.8 W</div>
+              </div>
+              <div class="metric-badge-box">
+                <div class="lbl">Coefficient of Determination (R²)</div>
+                <div class="val" id="metricR2">0.962</div>
+              </div>
+            </div>
+
+            <!-- SVG Tree Visualizer Canvas -->
+            <div class="tree-canvas-wrapper">
+              <svg id="xgboostTreeSvg"></svg>
+            </div>
+
+            <!-- Feature Importance Bar Chart -->
+            <div class="feature-importance-box">
+              <h4 style="font-size: 0.95rem; margin-bottom: 0.75rem;"><i class="fa-solid fa-chart-bar" style="color: var(--color-cyan);"></i> XGBoost Feature Importance Contribution</h4>
+              <div id="featureImportanceList">
+                <!-- JS rendered horizontal bar charts -->
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 4: ANALYTICS & FORECAST REPORTS
+           =================================================================== -->
+      <section class="tab-pane" id="analyticsTab" aria-label="Analytics and Energy Forecast Reports">
+        
+        <div class="grid-2" style="margin-bottom: 1.5rem;">
+          
+          <!-- Donut Distribution Chart Card -->
+          <div class="glass-card" style="display: flex; align-items: center; justify-content: space-around;">
+            <div>
+              <h3>AC vs DC Power Ratio</h3>
+              <p style="font-size: 0.85rem; margin-top: 0.25rem;">Real-time electrical energy split</p>
+              <div style="margin-top: 1rem; font-size: 0.85rem;">
+                <div style="color: var(--color-ac);"><i class="fa-solid fa-square"></i> AC Power: <strong id="acPctText">85%</strong></div>
+                <div style="color: var(--color-dc);"><i class="fa-solid fa-square"></i> DC Power: <strong id="dcPctText">15%</strong></div>
+              </div>
+            </div>
+            <canvas id="donutChartCanvas"></canvas>
+          </div>
+
+          <!-- Quick Export & Dataset Manager Card -->
+          <div class="glass-card">
+            <h3><i class="fa-solid fa-file-export" style="color: var(--color-cyan);"></i> Dataset & Audit Report Manager</h3>
+            <p style="font-size: 0.85rem; margin-bottom: 1rem;">Export telemetry history or generate formal PDF audit reports.</p>
+
+            <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+              <button class="btn btn-primary" id="exportCsvBtn">
+                <i class="fa-solid fa-download"></i> Export Telemetry CSV
+              </button>
+
+              <button class="btn btn-ai" id="generatePdfBtn">
+                <i class="fa-solid fa-file-pdf"></i> Generate PDF Audit Report
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- 24-Hour Forecast Chart Card -->
+        <div class="glass-card forecast-chart-card">
+          <div class="section-title-row">
+            <h3><i class="fa-solid fa-chart-area" style="color: var(--color-ai);"></i> 24-Hour XGBoost Energy Usage Forecast & Confidence Bounds</h3>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Shaded band indicates 95% confidence interval</span>
+          </div>
+
+          <canvas id="forecastChartCanvas" style="width: 100%; height: 220px;"></canvas>
+        </div>
+
+      </section>
+
+      <!-- ===================================================================
+           TAB 5: ALERTS & ANOMALY LOG
+           =================================================================== -->
+      <section class="tab-pane" id="alertsTab" aria-label="Alerts and Anomaly Notification Center">
+        
+        <div class="section-title-row" style="margin-bottom: 1.5rem;">
+          <h2><i class="fa-solid fa-triangle-exclamation" style="color: var(--color-amber);"></i> Real-Time Anomaly & Threshold Alerts</h2>
+          <button class="btn btn-sm btn-secondary" id="clearAlertsBtn">Clear Alert History</button>
+        </div>
+
+        <div id="alertsListFeed">
+          <!-- JS Rendered alert cards -->
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Mobile Navigation">
+      <button class="mobile-nav-item active" data-tab="dashboardTab" id="mobDashboard">
+        <i class="fa-solid fa-gauge-high"></i>
+        <span>Telemetry</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="devicesTab" id="mobDevices">
+        <i class="fa-solid fa-plug"></i>
+        <span>Devices</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="xgboostTab" id="mobXgboost">
+        <i class="fa-solid fa-brain"></i>
+        <span>XGBoost</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="analyticsTab" id="mobAnalytics">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>Forecast</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="alertsTab" id="mobAlerts">
+        <i class="fa-solid fa-bell"></i>
+        <span>Alerts</span>
+      </button>
+    </nav>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" style="position: fixed; bottom: 80px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 0.5rem;"></div>
+
+  </div>
+
+  <!-- JavaScript Modules (Loaded in dependency sequence) -->
+  <script src="js/telemetry.js"></script>
+  <script src="js/xgboost-engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/alerts.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/pdf-exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
